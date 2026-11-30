@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: calico-cni-token-monitor
+  namespace: kube-system
+  labels:
+    k8s-app: calico-cni-token-monitor
+spec:
+  selector:
+    matchLabels:
+      k8s-app: calico-cni-token-monitor
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        k8s-app: calico-cni-token-monitor
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      priorityClassName: system-node-critical
+      serviceAccountName: calico-node
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: token-monitor
+          image: quay.io/calico/node:v3.33.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - calico
+            - component
+            - node
+            - monitor-token
+          envFrom:
+            - configMapRef:
+                name: kubernetes-services-endpoint
+                optional: true
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsUser: 0
+          volumeMounts:
+            - name: cni-net-dir
+              mountPath: /host/etc/cni/net.d
+      volumes:
+        - name: cni-net-dir
+          hostPath:
+            path: /etc/cni/net.d
+            type: Directory
